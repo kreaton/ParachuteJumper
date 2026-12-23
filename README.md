@@ -12,7 +12,7 @@
 
 **Read the wind, jump out of the plane at the right spot and steer for the red.**
 
-▶️ **Try it:** <https://kreaton.github.io/ParachuteJumper/>
+▶️ **Try it:** <https://kreaton.github.io/KidsGames/parachutejumper/>, one of the games in [KidsGames](https://github.com/kreaton/KidsGames)
 
 It is a Blazor WebAssembly app (.NET 10) that runs entirely in the browser, with no server or backend. Your settings and best scores are saved in the browser.
 
@@ -82,9 +82,9 @@ The test runner plays the game without a screen: on every level and several scre
 
 ## Publishing
 
-Pushing to `main` runs the tests, builds the app and deploys it to GitHub Pages (<https://kreaton.github.io/ParachuteJumper/>) with [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml). The version is `1.0.<run number>`, set in [`Directory.Build.props`](Directory.Build.props).
+Pushing to `main` runs the tests, builds the app and puts it in the `parachutejumper/` folder of the KidsGames GitHub Pages site (<https://kreaton.github.io/KidsGames/parachutejumper/>) with [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml). It needs the repository secret `PAGES_DEPLOY_KEY`, the private half of a deploy key with write access to `kreaton/KidsGames`. The version is `1.0.<run number>`, set in [`Directory.Build.props`](Directory.Build.props).
 
-Pages serves the app from `/ParachuteJumper/`, so the workflow rewrites `<base href="/" />` in `index.html` to match.
+Pages serves the app from `/KidsGames/parachutejumper/`, so the workflow rewrites `<base href="/" />` in `index.html` to match.
 
 ## Icons and banner
 
