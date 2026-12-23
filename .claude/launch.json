@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "ParachuteJumper",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "--project", "src/ParachuteJumper", "--launch-profile", "http", "--no-launch-browser"],
+      "port": 5231
+    }
+  ]
+}

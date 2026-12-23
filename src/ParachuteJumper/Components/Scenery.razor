@@ -1,0 +1,102 @@
+@* Everything that stands still. Rendered again only when the shape of the screen or the pad changes. *@
+<defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#1b2f55" />
+        <stop offset="0.45" stop-color="#5a6f9e" />
+        <stop offset="0.75" stop-color="#e79a78" />
+        <stop offset="1" stop-color="#ffd7a1" />
+    </linearGradient>
+    <linearGradient id="field" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#8d9a55" />
+        <stop offset="1" stop-color="#4b6636" />
+    </linearGradient>
+    <radialGradient id="sun">
+        <stop offset="0" stop-color="#fff3cf" />
+        <stop offset="0.3" stop-color="#ffe2a0" stop-opacity="0.85" />
+        <stop offset="1" stop-color="#ffc98a" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glow-red"><stop offset="0" stop-color="#ff5a4a" /><stop offset="1" stop-color="#ff2a1a" stop-opacity="0" /></radialGradient>
+    <radialGradient id="glow-white"><stop offset="0" stop-color="#ffffff" /><stop offset="1" stop-color="#ffffff" stop-opacity="0" /></radialGradient>
+</defs>
+
+<rect x="-1500" y="-2000" width="4000" height="2001" fill="#1b2f55" />
+<rect x="-1500" y="0" width="4000" height="@Horizon" fill="url(#sky)" />
+<circle cx="360" cy="@(Horizon - 46)" r="120" fill="url(#sun)" />
+
+<path d="@Hills(Horizon, 46, 0)" fill="#a08496" opacity="0.7" />
+<path d="@Hills(Horizon, 26, 2)" fill="#6f7a78" />
+<rect x="-1500" y="@Horizon" width="4000" height="@(Height - Horizon + 2)" fill="url(#field)" />
+
+@* The mountain: exactly the ridge that the game checks against. *@
+<path d="@Mountain()" fill="#77728a" />
+<path d="@MountainShade()" fill="#4d4b66" />
+<path d="@Snow()" fill="#fff6ec" />
+
+@* Landing pad, seen a little from above. *@
+<g transform="translate(@F(Game.TargetX) @F(GroundY))">
+    <ellipse rx="@F(PadHalf + 4)" ry="@F(Flat(PadHalf) + 2.5)" fill="#f6f2dc" />
+    <ellipse rx="@F(PadHalf)" ry="@F(Flat(PadHalf))" fill="#2fa84f" />
+    <ellipse rx="@F(PadHalf * Game.YellowPart)" ry="@F(Flat(PadHalf * Game.YellowPart))" fill="#ffd02e" />
+    <ellipse rx="@F(PadHalf * Game.RedPart)" ry="@F(Flat(PadHalf * Game.RedPart))" fill="#e2231a" />
+</g>
+
+@foreach (var (tree, i) in Terrain.Trees.Select((t, i) => (t, i)).OrderByDescending(t => t.t.Height))
+{
+    <path d="@Conifer(tree)" fill="@Greens[i % Greens.Length]" />
+}
+
+@code {
+    [Parameter] public double Height { get; set; }
+    [Parameter] public double GroundY { get; set; }
+    [Parameter] public double PadHalf { get; set; }
+    [Parameter] public double Scale { get; set; }
+
+    private static readonly string[] Greens = ["#1f4036", "#2a5240", "#17332f", "#325c43"];
+    private (double, double, double, double) _drawn;
+
+    private double Horizon => GroundY - 62;
+
+    protected override bool ShouldRender()
+    {
+        var now = (Height, GroundY, PadHalf, Scale);
+        if (now == _drawn) return false;
+        _drawn = now;
+        return true;
+    }
+
+    protected override void OnInitialized() => _drawn = (Height, GroundY, PadHalf, Scale);
+
+    private static string F(double v) => v.ToString("0.#");
+    private static double Flat(double radius) => radius * 0.22;
+
+    private static string Hills(double baseline, double height, double shift)
+    {
+        var points = Enumerable.Range(0, 161).Select(i =>
+        {
+            var x = -1500 + i * 25;
+            var y = baseline - height * (0.55 + 0.3 * Math.Sin(x / 170.0 + shift) + 0.15 * Math.Sin(x / 61.0 + shift * 3));
+            return $"L{x} {F(y)}";
+        });
+        return $"M-1500 {F(baseline + 1)}{string.Concat(points)}L2500 {F(baseline + 1)}Z";
+    }
+
+    private string P(double x, double height) => $"{F(x)} {F(GroundY - height * Scale)}";
+    private string Shape(IEnumerable<(double X, double H)> points) => "M" + string.Join("L", points.Select(p => P(p.X, p.H))) + "Z";
+
+    private string Mountain() => Shape(Terrain.Ridge.Append((1700, -4)).Append((1000, -9)).Append((800, -4)));
+
+    private string MountainShade() => Shape(Terrain.Ridge.SkipWhile(p => p.X < 918)
+        .Concat([(1700, -4), (1000, -9), (925, -7), (948, 40), (922, 92), (936, 140)]));
+
+    private string Snow() => Shape([(884, 158), (918, 215), (946, 176), (975, 188), (992, 156), (980, 162), (966, 146), (950, 162),
+        (934, 140), (918, 166), (902, 146)]);
+
+    private string Conifer(Terrain.Tree t)
+    {
+        // Three tiers inside the triangle the game checks against.
+        var (x, h, w) = (t.X, t.Height, t.HalfWidth);
+        return Shape([(x, h), (x + w * .36, h * .62), (x + w * .2, h * .62), (x + w * .68, h * .3), (x + w * .42, h * .3), (x + w, 0),
+            (x + 3, 0), (x + 3, -5), (x - 3, -5), (x - 3, 0),
+            (x - w, 0), (x - w * .42, h * .3), (x - w * .68, h * .3), (x - w * .2, h * .62), (x - w * .36, h * .62)]);
+    }
+}

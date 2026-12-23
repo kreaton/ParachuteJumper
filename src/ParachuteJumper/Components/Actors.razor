@@ -1,0 +1,107 @@
+@* Everything that moves: clouds, windsock, plane and parachutist. Rendered every frame. *@
+@for (var i = 0; i < Clouds.Length; i++)
+{
+    var (x, y, size) = Clouds[i];
+    <path transform="translate(@F(Wrap(x + Game.CloudShift * size)) @F(y * Game.SceneHeight)) scale(@F(size * Game.Scale))"
+          d="M-62 0a17 17 0 0 1 10-31a30 30 0 0 1 54-10a24 24 0 0 1 41 12a15 15 0 0 1 11 29z" fill="#ffe9d6" opacity="0.5" />
+}
+
+@* Windsock: hangs when it is calm, stands straight out in a strong wind. *@
+<g transform="translate(@SockX @F(Game.GroundY - 26)) scale(@F(Game.Scale))">
+    <path d="M0 0V-58" stroke="#f6f2dc" stroke-width="2.5" />
+    <g transform="translate(0 -56) scale(@(Game.Wind < 0 ? -1 : 1) 1) rotate(@F(SockAngle))">
+        <path d="M0-7L11-6V6L0 7Z" fill="#f2641f" />
+        <path d="M11-6L22-5V5L11 6Z" fill="#fff6ec" />
+        <path d="M22-5L33-4V4L22 5Z" fill="#f2641f" />
+        <path d="M33-4L44-3V3L33 4Z" fill="#fff6ec" />
+    </g>
+</g>
+
+<g class="@(Game.CanJump ? "plane ready" : "plane")" @onpointerdown="OnPlane"
+   transform="translate(@F(Game.PlaneX) @F(Game.PlaneY)) scale(@F(Game.PlaneDirection * Game.Scale) @F(Game.Scale))">
+    <rect x="-85" y="-48" width="170" height="92" fill="transparent" />
+    @* Facing right: tail, fuselage, open door, wing, propeller. *@
+    <path d="M-64-6L-76-34H-62L-44-8Z" fill="#d8412f" />
+    <path d="M-68-6C-40-14-20-18 6-18C30-18 44-12 54-3C56 4 50 9 38 10L-6 11C-30 9-52 2-68-2Z" fill="#fbf4e6" />
+    <path d="M-66-3C-40 1-8 3 54 0C55 5 49 9 38 10L-6 11C-30 9-52 2-66-3Z" fill="#d8412f" />
+    <path d="M22-15C32-14 39-10 44-6H22Z" fill="#24344f" />
+    <rect x="-12" y="-12" width="17" height="19" rx="2" fill="#24344f" />
+    <path d="M-80-7H-52V-3H-78Z" fill="#c9c3b6" />
+    <path d="M-20-20H28L22-14H-14Z" fill="#c9c3b6" />
+    <path d="M-2 11L-6 20M34 10L36 19" stroke="#6b6a70" stroke-width="2.5" />
+    <circle cx="-6" cy="22" r="4.5" fill="#24262e" /><circle cx="36" cy="21" r="4" fill="#24262e" />
+    <ellipse cx="57" cy="-1" rx="2" ry="@F(9 + 11 * Math.Abs(Math.Sin(Game.Clock * 47)))" fill="#e9e6de" opacity="0.75" />
+    @* Red beacon on the fin and a short white strobe on the wing. *@
+    <circle cx="-69" cy="-36" r="3" fill="@(Beacon ? "#ff4030" : "#7a1c14")" />
+    @if (Beacon)
+    {
+        <circle cx="-69" cy="-36" r="20" fill="url(#glow-red)" />
+    }
+    @if (Strobe)
+    {
+        <circle cx="4" cy="-20" r="17" fill="url(#glow-white)" />
+    }
+</g>
+
+@if (Game.Phase is Phase.Descending || Game.Phase is Phase.Landed && Game.Outcome is not (Outcome.TimeUp or Outcome.Lost))
+{
+    var down = Game.Phase == Phase.Landed;
+    @* The origin is at the feet; the canopy swings around them. *@
+    <g transform="translate(@F(Game.JumperX) @F(Game.JumperY)) scale(@F(Game.Scale))">
+        <g transform="rotate(@F(Swing) 0 -20)">
+            <g transform="translate(0 -26) @CanopyTransform">
+                <path d="M-31-42L0 0L31-42M-11-40L0 0L11-40" stroke="#fff6ec" stroke-width="1" fill="none" opacity="0.9" />
+                <path d="M-33-41C-33-77 33-77 33-41C26-47 17-47 11-41C5-47-5-47-11-41C-17-47-26-47-33-41Z" fill="#f2641f" />
+                <path d="M-11-41C-13-58-7-68 0-68C7-68 13-58 11-41C5-47-5-47-11-41Z" fill="#fff6ec" />
+            </g>
+            <path d="@(down ? "M-3-12L-4 0M3-12L4 0M-4-22L-9-14M4-22L9-14" : "M-3-12L-5 0M3-12L4-1M-3-22L-7-32M3-22L7-32")"
+                  stroke="#1c2740" stroke-width="3.6" stroke-linecap="round" fill="none" />
+            <rect x="-5" y="-25" width="10" height="14" rx="4" fill="#2f6fb0" />
+            <circle cx="0" cy="-30" r="5" fill="#ffe08a" />
+        </g>
+    </g>
+}
+
+@code {
+    [Parameter, EditorRequired] public Game Game { get; set; } = default!;
+    [Parameter] public EventCallback OnPlane { get; set; }
+
+    private static readonly (double X, double Y, double Size)[] Clouds = [(120, .30, .8), (520, .22, 1.1), (830, .40, .65), (1240, .27, .9)];
+
+    private int SockX => 268;
+    private bool Beacon => Game.Clock % 1.2 is < 0.16 or > 0.3 and < 0.46;
+    private bool Strobe => Game.Clock % 1.2 is > 0.75 and < 0.84;
+
+    private double SockAngle
+    {
+        get
+        {
+            var strength = Math.Min(1, Math.Abs(Game.Wind) / 6);
+            return 68 * (1 - strength) + Math.Sin(Game.Clock * (4 + 6 * strength)) * 4;
+        }
+    }
+
+    private double Swing => Game.Phase == Phase.Descending ? Game.Lean * 9 + Math.Sin(Game.PhaseTime * 1.8) * 4 : 0;
+
+    private string CanopyTransform
+    {
+        get
+        {
+            if (Game.Phase == Phase.Descending)
+            {
+                // The parachute unfolds in the first moments of the fall.
+                var open = Math.Clamp(Game.PhaseTime / 0.7, 0.05, 1);
+                return $"scale({(0.15 + 0.85 * open * open):0.##} {open:0.##})";
+            }
+            // On the ground the wind pulls it over; in a tree or on the mountain it stays up.
+            if (Game.Outcome is Outcome.Forest or Outcome.Mountain) return "rotate(12)";
+            var fallen = Math.Min(1, Game.PhaseTime / 0.9);
+            return $"translate(0 {16 * fallen:0.#}) rotate({(Game.Wind < 0 ? -82 : 82) * fallen:0.#}) scale(1 {1 - 0.45 * fallen:0.##})";
+        }
+    }
+
+    private static string F(double v) => v.ToString("0.##");
+
+    // Clouds leave on one side and come in on the other, out of sight on ordinary screens.
+    private static double Wrap(double x) => ((x + 300) % 1600 + 1600) % 1600 - 300;
+}

@@ -1,0 +1,258 @@
+@page "/"
+@implements IDisposable
+@inject IJSRuntime Js
+
+<PageTitle>Parachute Jumper</PageTitle>
+
+<div class="game">
+    <header class="hud">
+        <div class="readout"><span>Jump</span><b>@(_game.Phase == Phase.Menu ? "–" : $"{_game.Jump}/{Game.JumpsPerSeries}")</b></div>
+        <div class="readout"><span>Score</span><b>@(_game.Phase == Phase.Menu ? "–" : _game.Score)</b></div>
+        <div class="readout @(_game.Phase == Phase.Flying && _game.TimeLeft < 6 ? "hurry" : "")"><span>Jump within</span><b>@(_game.Phase == Phase.Flying ? $"{Math.Ceiling(_game.TimeLeft)} s" : "–")</b></div>
+        <button class="quiet sound" aria-label="Sound" aria-pressed="@(_muted ? "false" : "true")" title="@(_muted ? "Turn sound on" : "Turn sound off")" @onclick="ToggleSound">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 9V15H7L13 20V4L7 9Z" fill="currentColor" />
+                <path d="@(_muted ? "M16.5 9.5L21.5 14.5M21.5 9.5L16.5 14.5" : "M16 9A4 4 0 0 1 16 15M18.5 6.5A8 8 0 0 1 18.5 17.5")" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            </svg>
+        </button>
+        <button class="quiet" disabled="@(_game.Phase == Phase.Menu)" @onclick="_game.ToMenu">Menu</button>
+    </header>
+
+    <div class="stage" id="stage">
+        <svg class="scene" viewBox="0 0 1000 @_game.SceneHeight.ToString("0.#")" preserveAspectRatio="xMidYMax meet" aria-label="Drop zone between a forest on the left and a mountain on the right">
+            <Scenery Height="_game.SceneHeight" GroundY="_game.GroundY" PadHalf="PadHalf" Scale="_game.Scale" />
+            @if (_game.Phase is Phase.Flying or Phase.Descending or Phase.Landed)
+            {
+                <WindArrow Wind="_game.Wind" Height="_game.SceneHeight" Scale="_game.Scale" />
+            }
+            <Actors Game="_game" OnPlane="_game.LeavePlane" />
+        </svg>
+
+        @if (_game.Phase == Phase.Menu)
+        {
+            <section class="panel menu">
+                <h1>Parachute Jumper</h1>
+                <p>Read the wind, jump at the right spot and steer for the red. Stay clear of the forest and the mountain.</p>
+                <ul class="points">
+                    <li class="red"><b>50</b> red</li>
+                    <li class="yellow"><b>20</b> yellow</li>
+                    <li class="green"><b>10</b> green</li>
+                </ul>
+
+                <div class="levels" role="group" aria-label="Level">
+                    @foreach (var level in Level.All)
+                    {
+                        <button aria-pressed="@(LevelName == level.Name ? "true" : "false")" @onclick="() => Choose(level.Settings)">@level.Name</button>
+                    }
+                    <button aria-pressed="@(LevelName == Level.Custom ? "true" : "false")" @onclick="() => Choose(_custom)">@Level.Custom</button>
+                </div>
+
+                <div class="sliders">
+                    @foreach (var s in Sliders)
+                    {
+                        <label>
+                            <span>@s.Name</span>
+                            <input type="range" min="@s.Min" max="@s.Max" step="@s.Step" value="@s.Get(_settings)"
+                                   @oninput="e => Customise(s.Set(_settings, double.Parse((string)e.Value!)))" />
+                            <output>@s.Get(_settings) @s.Unit</output>
+                        </label>
+                    }
+                </div>
+
+                <button class="go" @onclick="Start">Start</button>
+                <p class="best">@(Best > 0 ? $"Best on {LevelName}: {Best} of {Game.JumpsPerSeries * 50}" : $"{Game.JumpsPerSeries} jumps, up to {Game.JumpsPerSeries * 50} points")</p>
+                <p class="build">Made with love 💛 <a href="https://github.com/kreaton" target="_blank" rel="noopener">(c) 2026 Per Hejndorf, Kreaton</a> – @BuildInfo.Display · <a href="https://github.com/kreaton/ParachuteJumper">GitHub</a> · <a class="coffee" href="https://www.buymeacoffee.com/phejndorf" target="_blank" rel="noopener"><img src="bmc-logo.svg" alt="" />Buy me a coffee</a></p>
+            </section>
+        }
+        else if (_game.Phase == Phase.Landed)
+        {
+            var (face, title, text) = Verdict();
+            <section class="panel result" role="status">
+                <span class="face" aria-hidden="true">@face</span>
+                <strong class="@_game.Outcome.ToString().ToLowerInvariant()">+@_game.Points</strong>
+                <div>
+                    <h2>@title</h2>
+                    <p>@text</p>
+                </div>
+                <button class="go" @onclick="Advance">@(_game.Jump < Game.JumpsPerSeries ? "Next jump" : "See the score")</button>
+            </section>
+        }
+        else if (_game.Phase == Phase.Finished)
+        {
+            <section class="panel finish" role="status">
+                <h2>@LevelName: @_game.Score points</h2>
+                <p>@(_newBest ? "That is your best series on this level." : $"Your best on this level is {Best}.")</p>
+                <button class="go" @onclick="Start">Jump again</button>
+                <button class="quiet" @onclick="_game.ToMenu">Change level</button>
+            </section>
+        }
+    </div>
+
+    <div class="controls">
+        <button class="steer" aria-label="Steer left" disabled="@(_game.Phase != Phase.Descending)"
+                @onpointerdown="() => _game.Press(-1)" @onpointerup="() => _game.Release(-1)" @onpointerleave="() => _game.Release(-1)" @onpointercancel="() => _game.Release(-1)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 4L6 12L16 20Z" /></svg>
+        </button>
+        <button class="jump" disabled="@(!_game.CanJump)" @onclick="_game.LeavePlane">Jump</button>
+        <button class="steer" aria-label="Steer right" disabled="@(_game.Phase != Phase.Descending)"
+                @onpointerdown="() => _game.Press(1)" @onpointerup="() => _game.Release(1)" @onpointerleave="() => _game.Release(1)" @onpointercancel="() => _game.Release(1)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4L18 12L8 20Z" /></svg>
+        </button>
+    </div>
+</div>
+
+@code {
+    private sealed record Slider(string Name, string Unit, double Min, double Max, double Step, Func<Settings, double> Get, Func<Settings, double, Settings> Set);
+
+    private static readonly Slider[] Sliders =
+    [
+        new("Wind, up to", "m/s", 0, 8, 0.5, s => s.Wind, (s, v) => s with { Wind = v }),
+        new("Plane speed", "m/s", 8, 40, 1, s => s.Plane, (s, v) => s with { Plane = v }),
+        new("Descent speed", "m/s", 3, 12, 0.5, s => s.Descent, (s, v) => s with { Descent = v }),
+        new("Landing pad", "m", 10, 50, 1, s => s.Target, (s, v) => s with { Target = v }),
+        new("Time to jump", "s", 10, 60, 1, s => s.Time, (s, v) => s with { Time = v }),
+    ];
+
+    private readonly Game _game = new();
+    private Settings _settings = Level.All[0].Settings;
+    private Settings _custom = Level.All[0].Settings with { Wind = 3, Target = 30 };
+    private Dictionary<string, int> _best = [];
+    private bool _newBest, _muted;
+    private Phase _heard;
+    private DotNetObjectReference<Home>? _self;
+
+    private string LevelName => Level.NameOf(_settings);
+    private int Best => _best.GetValueOrDefault(LevelName);
+    // In the menu the pad previews the size that is being chosen.
+    private double PadHalf => _game.Phase == Phase.Menu ? _settings.Target * Game.UnitsPerMetre / 2 : _game.PadHalf;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _settings = await Load("settings", _settings);
+        _custom = await Load("custom", _custom);
+        _best = await Load("best", _best);
+        _muted = await Load("muted", false);
+        await Js.InvokeVoidAsync("parachute.mute", _muted);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        _self = DotNetObjectReference.Create(this);
+        await Js.InvokeVoidAsync("parachute.start", _self, "stage");
+    }
+
+    // ---- Called from js/parachute.js ----
+
+    /// <summary>Moves the game on; returns where the plane is heard (-1 left, 1 right) and how loud (0-1).</summary>
+    [JSInvokable]
+    public double[] Frame(double seconds, double width, double height)
+    {
+        _game.Resize(width, height);
+        _game.Tick(seconds);
+        PlaySounds();
+        StateHasChanged();
+
+        var volume = _game.Phase switch { Phase.Flying => 1, Phase.Descending => 0.55, Phase.Landed => 0.25, _ => 0 };
+        return [(_game.PlaneX - 500) / 500, volume];
+    }
+
+    [JSInvokable]
+    public async Task Key(string key, bool down)
+    {
+        var direction = key switch { "ArrowLeft" => -1, "ArrowRight" => 1, _ => 0 };
+        if (direction != 0)
+        {
+            if (down) _game.Press(direction); else _game.Release(direction);
+        }
+        else if (down)
+        {
+            if (_game.Phase == Phase.Flying) _game.LeavePlane();
+            // A moment's pause, so a late press does not skip the result.
+            else if (_game.Phase == Phase.Landed && _game.PhaseTime > 0.6) await Advance();
+        }
+    }
+
+    private void PlaySounds()
+    {
+        if (_game.Phase == _heard) return;
+        _heard = _game.Phase;
+        var sound = _heard switch
+        {
+            Phase.Descending => "jump",
+            Phase.Landed => _game.Outcome.ToString().ToLowerInvariant(),
+            _ => null,
+        };
+        if (sound is not null) ((IJSInProcessRuntime)Js).InvokeVoid("parachute.play", sound);
+    }
+
+    private async Task ToggleSound()
+    {
+        _muted = !_muted;
+        await Js.InvokeVoidAsync("parachute.mute", _muted);
+        await Save("muted", _muted);
+    }
+
+    // ---- Menu ----
+
+    private void Choose(Settings settings) => _settings = settings;
+
+    private void Customise(Settings settings) => _settings = _custom = settings;
+
+    private async Task Start()
+    {
+        _game.Start(_settings);
+        await Save("settings", _settings);
+        await Save("custom", _custom);
+    }
+
+    private async Task Advance()
+    {
+        _game.Next();
+        if (_game.Phase != Phase.Finished) return;
+        _newBest = _game.Score > Best;
+        if (!_newBest) return;
+        _best[LevelName] = _game.Score;
+        await Save("best", _best);
+    }
+
+    private (string Face, string Title, string Text) Verdict()
+    {
+        var distance = $"{_game.DistanceMetres:0.0} m from the centre.";
+        return _game.Outcome switch
+        {
+            Outcome.Red => ("🤩", "Bullseye", distance),
+            Outcome.Yellow => ("😄", "Good landing", distance),
+            Outcome.Green => ("🙂", "On the pad", distance),
+            Outcome.Missed => ("🤕", "Missed the pad", distance),
+            Outcome.Forest => ("🤕", "Caught in the trees", "The forest gives no points."),
+            Outcome.Mountain => ("🤕", "Hit the mountain", "The mountain gives no points."),
+            Outcome.Lost => ("🤕", "Blown away", "The wind took you out of sight."),
+            _ => ("😴", "Too late", "The time to jump ran out."),
+        };
+    }
+
+    // ---- Storage ----
+
+    private async Task<T> Load<T>(string name, T fallback)
+    {
+        try
+        {
+            var json = await Js.InvokeAsync<string?>("parachute.load", name);
+            return json is null ? fallback : System.Text.Json.JsonSerializer.Deserialize<T>(json) ?? fallback;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return fallback;
+        }
+    }
+
+    private ValueTask Save<T>(string name, T value) =>
+        Js.InvokeVoidAsync("parachute.save", name, System.Text.Json.JsonSerializer.Serialize(value));
+
+    public void Dispose()
+    {
+        _ = Js.InvokeVoidAsync("parachute.stop");
+        _self?.Dispose();
+    }
+}

@@ -1,0 +1,36 @@
+@* The wind, large in the middle of the sky and behind everything that moves. More wind: a longer and thicker arrow. *@
+<g class="wind" role="img" aria-label="@Label" transform="translate(500 @F(Height * 0.42)) scale(@F(Scale))">
+    @if (Speed >= 0.05)
+    {
+        <path d="@Arrow" transform="scale(@(Wind < 0 ? -1 : 1) 1)" />
+    }
+    @* As markup, because Razor keeps the text tag for itself. *@
+    @((MarkupString)$"<text y=\"{F(HeadHalf + 36)}\" aria-hidden=\"true\">{Text}</text>")
+</g>
+
+@code {
+    /// <summary>m/s; negative blows to the left.</summary>
+    [Parameter] public double Wind { get; set; }
+    [Parameter] public double Height { get; set; }
+    [Parameter] public double Scale { get; set; }
+
+    private double Speed => Math.Abs(Wind);
+    private double Strength => Math.Min(1, Speed / 7);
+    private double HeadHalf => 16 + 30 * Strength;
+
+    private string Text => Speed < 0.05 ? "No wind" : $"{Speed:0.0} m/s";
+    private string Label => Speed < 0.05 ? "No wind" : $"Wind {Speed:0.0} m/s blowing {(Wind < 0 ? "left" : "right")}";
+
+    private string Arrow
+    {
+        get
+        {
+            var half = (70 + 270 * Strength) / 2;
+            var shaft = 6 + 15 * Strength;
+            var neck = half - (24 + 40 * Strength);
+            return $"M{F(-half)} {F(-shaft)}H{F(neck)}V{F(-HeadHalf)}L{F(half)} 0L{F(neck)} {F(HeadHalf)}V{F(shaft)}H{F(-half)}Z";
+        }
+    }
+
+    private static string F(double v) => v.ToString("0.#");
+}
