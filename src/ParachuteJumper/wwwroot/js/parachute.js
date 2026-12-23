@@ -27,7 +27,34 @@ window.parachute = (() => {
         for (const k of ['ArrowLeft', 'ArrowRight']) game?.invokeMethodAsync('Key', k, false);
     }
 
+    function showLanguage(code) {
+        const danish = code === 'da';
+        document.documentElement.lang = code;
+        document.getElementById('error-text').textContent = danish ? 'Der skete en uventet fejl.' : 'An unhandled error has occurred.';
+        document.getElementById('error-reload').textContent = danish ? 'Genindlæs' : 'Reload';
+    }
+
+    function setLanguage(code) {
+        showLanguage(code);
+        try { localStorage.setItem('parachute.language', code); } catch { /* private mode: not kept */ }
+    }
+
     return {
+        // ?lang=da in the address wins, then the last choice, then the browser's language.
+        language() {
+            const known = code => ['da', 'en'].includes(code) ? code : null;
+            const asked = known(new URLSearchParams(location.search).get('lang'));
+            let saved = null;
+            try { saved = known(localStorage.getItem('parachute.language')); } catch { }
+            const code = asked ?? saved ?? (navigator.language.toLowerCase().startsWith('da') ? 'da' : 'en');
+            if (asked) {
+                setLanguage(code);
+                history.replaceState(history.state, '', location.pathname);   // so the button's choice survives a reload
+            }
+            else showLanguage(code);
+            return code;
+        },
+        setLanguage,
         start(ref, id) {
             game = ref;
             stage = document.getElementById(id);

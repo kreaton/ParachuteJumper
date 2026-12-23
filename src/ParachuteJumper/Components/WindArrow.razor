@@ -18,8 +18,9 @@
     private double Strength => Math.Min(1, Speed / 7);
     private double HeadHalf => 16 + 30 * Strength;
 
-    private string Text => Speed < 0.05 ? "No wind" : $"{Speed:0.0} m/s";
-    private string Label => Speed < 0.05 ? "No wind" : $"Wind {Speed:0.0} m/s blowing {(Wind < 0 ? "left" : "right")}";
+    private string Text => Speed < 0.05 ? T("No wind", "Ingen vind") : $"{N(Speed, "0.0")} m/s";
+    private string Label => Speed < 0.05 ? Text
+        : T($"Wind {Text} blowing {(Wind < 0 ? "left" : "right")}", $"Vind {Text} mod {(Wind < 0 ? "venstre" : "højre")}");
 
     private string Arrow
     {

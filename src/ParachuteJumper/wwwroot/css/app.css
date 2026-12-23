@@ -79,7 +79,8 @@ button:disabled { cursor: default; opacity: 0.45; }
 .sliders label { display: grid; grid-template-columns: 7.2rem 1fr 4.2rem; align-items: center; gap: 10px; min-height: 32px; font-size: 0.92rem; }
 .sliders input { width: 100%; min-width: 0; height: 28px; margin: 0; accent-color: var(--chute); }
 .sliders output { text-align: right; font-variant-numeric: tabular-nums; }
-.menu .best { text-align: center; font-size: 0.92rem; }
+.best { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 0.92rem; }
+.best button { min-height: 36px; font-size: 0.85rem; padding: 0 12px; }
 .menu .build { text-align: center; font-size: 0.75rem; }
 .coffee { white-space: nowrap; }
 .coffee img { height: 1.1em; width: auto; vertical-align: -0.2em; margin-right: 0.25em; }

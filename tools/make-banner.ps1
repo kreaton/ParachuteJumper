@@ -3,7 +3,7 @@
 # Start the app first:  dotnet run --project src/ParachuteJumper
 # Then run with Windows PowerShell:  powershell -File tools\make-banner.ps1
 param(
-    [string]$Url = "http://localhost:5231/",
+    [string]$Url = "http://localhost:5231/?lang=en",
     [string]$Out = (Join-Path $PSScriptRoot "..\images\banner.png"),
     [string]$Edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
     [int]$Port = 9331
@@ -52,7 +52,7 @@ try {
     $page = $null
     for ($i = 0; $i -lt 50 -and -not $page; $i++) {
         Start-Sleep -Milliseconds 200
-        try { $page = Invoke-RestMethod "http://127.0.0.1:$Port/json" | ForEach-Object { $_ } | Where-Object { $_.type -eq 'page' -and $_.url -eq $Url } } catch { }
+        try { $page = Invoke-RestMethod "http://127.0.0.1:$Port/json" | ForEach-Object { $_ } | Where-Object { $_.type -eq 'page' -and $_.url -like "$(($Url -split '\?')[0])*" } } catch { }
     }
     if (-not $page) { throw "Edge did not open $Url - is the app running?" }
     $socket.ConnectAsync([Uri]$page.webSocketDebuggerUrl, [Threading.CancellationToken]::None).Wait()

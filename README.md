@@ -24,6 +24,7 @@ It is a Blazor WebAssembly app (.NET 10) that runs entirely in the browser, with
 - The landing pad: **red** 50 points, **yellow** 20 and **green** 10. The forest on one side and the mountain on the other give nothing.
 - Sounds for the plane, the jump, the landing and each result, made in the browser as you play. The speaker button turns them off.
 - A face shows how it went: bandaged off the pad, and a bigger smile for 10, 20 and 50 points.
+- In Danish and English. It follows the browser's language, and a button in the menu switches. `?lang=da` or `?lang=en` in the address chooses one.
 - Four levels, **Easy**, **Medium**, **Hard** and **Expert**, set the wind, the speed of the plane, the descent speed, the size of the pad and the time to jump. Move any slider to make your own.
 - A series is five jumps. The best score on each level is kept.
 - It fits phones upright and on their side as well as a wide screen. The fall takes the same time on all of them.
@@ -42,6 +43,7 @@ src/ParachuteJumper/
   Components/        The still scenery, and everything that moves, as SVG
   Layout/            Page frame
   Pages/             The game page: readouts, menu, results and controls
+  Language.cs        Danish and English, with each text written where it is used
   BuildInfo.cs       Version, build time and commit shown in the menu
   wwwroot/
     index.html       Host page, <base href>

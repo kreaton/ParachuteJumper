@@ -2,14 +2,14 @@
 @implements IDisposable
 @inject IJSRuntime Js
 
-<PageTitle>Parachute Jumper</PageTitle>
+<PageTitle>@T("Parachute Jumper", "Faldskærmsspringer")</PageTitle>
 
 <div class="game">
     <header class="hud">
-        <div class="readout"><span>Jump</span><b>@(_game.Phase == Phase.Menu ? "–" : $"{_game.Jump}/{Game.JumpsPerSeries}")</b></div>
-        <div class="readout"><span>Score</span><b>@(_game.Phase == Phase.Menu ? "–" : _game.Score)</b></div>
-        <div class="readout @(_game.Phase == Phase.Flying && _game.TimeLeft < 6 ? "hurry" : "")"><span>Jump within</span><b>@(_game.Phase == Phase.Flying ? $"{Math.Ceiling(_game.TimeLeft)} s" : "–")</b></div>
-        <button class="quiet sound" aria-label="Sound" aria-pressed="@(_muted ? "false" : "true")" title="@(_muted ? "Turn sound on" : "Turn sound off")" @onclick="ToggleSound">
+        <div class="readout"><span>@T("Jump", "Spring")</span><b>@(_game.Phase == Phase.Menu ? "–" : $"{_game.Jump}/{Game.JumpsPerSeries}")</b></div>
+        <div class="readout"><span>@T("Score", "Point")</span><b>@(_game.Phase == Phase.Menu ? "–" : _game.Score)</b></div>
+        <div class="readout @(_game.Phase == Phase.Flying && _game.TimeLeft < 6 ? "hurry" : "")"><span>@T("Jump within", "Spring inden")</span><b>@(_game.Phase == Phase.Flying ? $"{Math.Ceiling(_game.TimeLeft)} s" : "–")</b></div>
+        <button class="quiet sound" aria-label="@T("Sound", "Lyd")" aria-pressed="@(_muted ? "false" : "true")" title="@(_muted ? T("Turn sound on", "Slå lyden til") : T("Turn sound off", "Slå lyden fra"))" @onclick="ToggleSound">
             <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M3 9V15H7L13 20V4L7 9Z" fill="currentColor" />
                 <path d="@(_muted ? "M16.5 9.5L21.5 14.5M21.5 9.5L16.5 14.5" : "M16 9A4 4 0 0 1 16 15M18.5 6.5A8 8 0 0 1 18.5 17.5")" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
@@ -19,7 +19,7 @@
     </header>
 
     <div class="stage" id="stage">
-        <svg class="scene" viewBox="0 0 1000 @_game.SceneHeight.ToString("0.#")" preserveAspectRatio="xMidYMax meet" aria-label="Drop zone between a forest on the left and a mountain on the right">
+        <svg class="scene" viewBox="0 0 1000 @_game.SceneHeight.ToString("0.#")" preserveAspectRatio="xMidYMax meet" aria-label="@T("Drop zone between a forest on the left and a mountain on the right", "Landingsplads mellem en skov til venstre og et bjerg til højre")">
             <Scenery Height="_game.SceneHeight" GroundY="_game.GroundY" PadHalf="PadHalf" Scale="_game.Scale" />
             @if (_game.Phase is Phase.Flying or Phase.Descending or Phase.Landed)
             {
@@ -31,37 +31,42 @@
         @if (_game.Phase == Phase.Menu)
         {
             <section class="panel menu">
-                <h1>Parachute Jumper</h1>
-                <p>Read the wind, jump at the right spot and steer for the red. Stay clear of the forest and the mountain.</p>
+                <h1>@T("Parachute Jumper", "Faldskærms\u00ADspringer")</h1>
+                <p>@T("Read the wind, jump at the right spot and steer for the red. Stay clear of the forest and the mountain.", "Hold øje med vinden, spring på det rigtige sted, og styr efter den røde plet. Pas på skoven og bjerget.")</p>
                 <ul class="points">
-                    <li class="red"><b>50</b> red</li>
-                    <li class="yellow"><b>20</b> yellow</li>
-                    <li class="green"><b>10</b> green</li>
+                    <li class="red"><b>50</b> @T("red", "rød")</li>
+                    <li class="yellow"><b>20</b> @T("yellow", "gul")</li>
+                    <li class="green"><b>10</b> @T("green", "grøn")</li>
                 </ul>
 
-                <div class="levels" role="group" aria-label="Level">
+                <div class="levels" role="group" aria-label="@T("Level", "Niveau")">
                     @foreach (var level in Level.All)
                     {
-                        <button aria-pressed="@(LevelName == level.Name ? "true" : "false")" @onclick="() => Choose(level.Settings)">@level.Name</button>
+                        <button aria-pressed="@(LevelName == level.Name ? "true" : "false")" @onclick="() => Choose(level.Settings)">@Shown(level.Name)</button>
                     }
-                    <button aria-pressed="@(LevelName == Level.Custom ? "true" : "false")" @onclick="() => Choose(_custom)">@Level.Custom</button>
+                    <button aria-pressed="@(LevelName == Level.Custom ? "true" : "false")" @onclick="() => Choose(_custom)">@Shown(Level.Custom)</button>
                 </div>
 
                 <div class="sliders">
                     @foreach (var s in Sliders)
                     {
                         <label>
-                            <span>@s.Name</span>
+                            <span>@T(s.English, s.Danish)</span>
                             <input type="range" min="@s.Min" max="@s.Max" step="@s.Step" value="@s.Get(_settings)"
                                    @oninput="e => Customise(s.Set(_settings, double.Parse((string)e.Value!)))" />
-                            <output>@s.Get(_settings) @s.Unit</output>
+                            <output>@N(s.Get(_settings)) @s.Unit</output>
                         </label>
                     }
                 </div>
 
                 <button class="go" @onclick="Start">Start</button>
-                <p class="best">@(Best > 0 ? $"Best on {LevelName}: {Best} of {Game.JumpsPerSeries * 50}" : $"{Game.JumpsPerSeries} jumps, up to {Game.JumpsPerSeries * 50} points")</p>
-                <p class="build">Made with love 💛 <a href="https://github.com/kreaton" target="_blank" rel="noopener">(c) 2026 Per Hejndorf, Kreaton</a> – @BuildInfo.Display · <a href="https://github.com/kreaton/ParachuteJumper">GitHub</a> · <a class="coffee" href="https://www.buymeacoffee.com/phejndorf" target="_blank" rel="noopener"><img src="bmc-logo.svg" alt="" />Buy me a coffee</a></p>
+                <div class="best">
+                    <p>@(Best > 0
+                        ? T($"Best on {Shown(LevelName)}: {Best} of {MaxScore}", $"Bedste på {Shown(LevelName)}: {Best} af {MaxScore}")
+                        : T($"{Game.JumpsPerSeries} jumps, up to {MaxScore} points", $"{Game.JumpsPerSeries} spring, op til {MaxScore} point"))</p>
+                    <button class="quiet" lang="@(Danish ? "en" : "da")" @onclick="SwitchLanguage">@T("Dansk", "English")</button>
+                </div>
+                <p class="build">@T("Made with love", "Lavet med kærlighed") 💛 <a href="https://github.com/kreaton" target="_blank" rel="noopener">(c) 2026 Per Hejndorf, Kreaton</a> – @BuildInfo.Display · <a href="https://github.com/kreaton/ParachuteJumper">GitHub</a> · <a class="coffee" href="https://www.buymeacoffee.com/phejndorf" target="_blank" rel="noopener"><img src="bmc-logo.svg" alt="" />Buy me a coffee</a></p>
             </section>
         }
         else if (_game.Phase == Phase.Landed)
@@ -74,27 +79,27 @@
                     <h2>@title</h2>
                     <p>@text</p>
                 </div>
-                <button class="go" @onclick="Advance">@(_game.Jump < Game.JumpsPerSeries ? "Next jump" : "See the score")</button>
+                <button class="go" @onclick="Advance">@(_game.Jump < Game.JumpsPerSeries ? T("Next jump", "Næste spring") : T("See the score", "Se resultatet"))</button>
             </section>
         }
         else if (_game.Phase == Phase.Finished)
         {
             <section class="panel finish" role="status">
-                <h2>@LevelName: @_game.Score points</h2>
-                <p>@(_newBest ? "That is your best series on this level." : $"Your best on this level is {Best}.")</p>
-                <button class="go" @onclick="Start">Jump again</button>
-                <button class="quiet" @onclick="_game.ToMenu">Change level</button>
+                <h2>@Shown(LevelName): @_game.Score @T("points", "point")</h2>
+                <p>@(_newBest ? T("That is your best series on this level.", "Det er din bedste omgang på dette niveau.") : T($"Your best on this level is {Best}.", $"Din bedste på dette niveau er {Best}."))</p>
+                <button class="go" @onclick="Start">@T("Jump again", "Spring igen")</button>
+                <button class="quiet" @onclick="_game.ToMenu">@T("Change level", "Skift niveau")</button>
             </section>
         }
     </div>
 
     <div class="controls">
-        <button class="steer" aria-label="Steer left" disabled="@(_game.Phase != Phase.Descending)"
+        <button class="steer" aria-label="@T("Steer left", "Styr til venstre")" disabled="@(_game.Phase != Phase.Descending)"
                 @onpointerdown="() => _game.Press(-1)" @onpointerup="() => _game.Release(-1)" @onpointerleave="() => _game.Release(-1)" @onpointercancel="() => _game.Release(-1)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 4L6 12L16 20Z" /></svg>
         </button>
-        <button class="jump" disabled="@(!_game.CanJump)" @onclick="_game.LeavePlane">Jump</button>
-        <button class="steer" aria-label="Steer right" disabled="@(_game.Phase != Phase.Descending)"
+        <button class="jump" disabled="@(!_game.CanJump)" @onclick="_game.LeavePlane">@T("Jump", "Spring")</button>
+        <button class="steer" aria-label="@T("Steer right", "Styr til højre")" disabled="@(_game.Phase != Phase.Descending)"
                 @onpointerdown="() => _game.Press(1)" @onpointerup="() => _game.Release(1)" @onpointerleave="() => _game.Release(1)" @onpointercancel="() => _game.Release(1)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4L18 12L8 20Z" /></svg>
         </button>
@@ -102,15 +107,15 @@
 </div>
 
 @code {
-    private sealed record Slider(string Name, string Unit, double Min, double Max, double Step, Func<Settings, double> Get, Func<Settings, double, Settings> Set);
+    private sealed record Slider(string English, string Danish, string Unit, double Min, double Max, double Step, Func<Settings, double> Get, Func<Settings, double, Settings> Set);
 
     private static readonly Slider[] Sliders =
     [
-        new("Wind, up to", "m/s", 0, 8, 0.5, s => s.Wind, (s, v) => s with { Wind = v }),
-        new("Plane speed", "m/s", 8, 40, 1, s => s.Plane, (s, v) => s with { Plane = v }),
-        new("Descent speed", "m/s", 3, 12, 0.5, s => s.Descent, (s, v) => s with { Descent = v }),
-        new("Landing pad", "m", 10, 50, 1, s => s.Target, (s, v) => s with { Target = v }),
-        new("Time to jump", "s", 10, 60, 1, s => s.Time, (s, v) => s with { Time = v }),
+        new("Wind, up to", "Vind, op til", "m/s", 0, 8, 0.5, s => s.Wind, (s, v) => s with { Wind = v }),
+        new("Plane speed", "Flyets fart", "m/s", 8, 40, 1, s => s.Plane, (s, v) => s with { Plane = v }),
+        new("Descent speed", "Faldhastighed", "m/s", 3, 12, 0.5, s => s.Descent, (s, v) => s with { Descent = v }),
+        new("Landing pad", "Landingsplads", "m", 10, 50, 1, s => s.Target, (s, v) => s with { Target = v }),
+        new("Time to jump", "Tid til spring", "s", 10, 60, 1, s => s.Time, (s, v) => s with { Time = v }),
     ];
 
     private readonly Game _game = new();
@@ -122,6 +127,18 @@
     private DotNetObjectReference<Home>? _self;
 
     private string LevelName => Level.NameOf(_settings);
+    private const int MaxScore = Game.JumpsPerSeries * 50;
+
+    // Level names double as keys for the saved scores, so only what is shown is translated.
+    private static string Shown(string level) => level switch
+    {
+        "Easy" => T("Easy", "Let"),
+        "Medium" => T("Medium", "Mellem"),
+        "Hard" => T("Hard", "Svær"),
+        "Expert" => T("Expert", "Ekspert"),
+        _ => T("Custom", "Egen"),
+    };
+
     private int Best => _best.GetValueOrDefault(LevelName);
     // In the menu the pad previews the size that is being chosen.
     private double PadHalf => _game.Phase == Phase.Menu ? _settings.Target * Game.UnitsPerMetre / 2 : _game.PadHalf;
@@ -195,6 +212,12 @@
 
     // ---- Menu ----
 
+    private async Task SwitchLanguage()
+    {
+        Danish = !Danish;
+        await Js.InvokeVoidAsync("parachute.setLanguage", Code);
+    }
+
     private void Choose(Settings settings) => _settings = settings;
 
     private void Customise(Settings settings) => _settings = _custom = settings;
@@ -218,17 +241,17 @@
 
     private (string Face, string Title, string Text) Verdict()
     {
-        var distance = $"{_game.DistanceMetres:0.0} m from the centre.";
+        var distance = $"{N(_game.DistanceMetres, "0.0")} m {T("from the centre", "fra midten")}.";
         return _game.Outcome switch
         {
-            Outcome.Red => ("🤩", "Bullseye", distance),
-            Outcome.Yellow => ("😄", "Good landing", distance),
-            Outcome.Green => ("🙂", "On the pad", distance),
-            Outcome.Missed => ("🤕", "Missed the pad", distance),
-            Outcome.Forest => ("🤕", "Caught in the trees", "The forest gives no points."),
-            Outcome.Mountain => ("🤕", "Hit the mountain", "The mountain gives no points."),
-            Outcome.Lost => ("🤕", "Blown away", "The wind took you out of sight."),
-            _ => ("😴", "Too late", "The time to jump ran out."),
+            Outcome.Red => ("🤩", T("Bullseye", "Lige i plet"), distance),
+            Outcome.Yellow => ("😄", T("Good landing", "Flot landing"), distance),
+            Outcome.Green => ("🙂", T("On the pad", "På pladsen"), distance),
+            Outcome.Missed => ("🤕", T("Missed the pad", "Ved siden af"), distance),
+            Outcome.Forest => ("🤕", T("Caught in the trees", "Fanget i træerne"), T("The forest gives no points.", "Skoven giver ingen point.")),
+            Outcome.Mountain => ("🤕", T("Hit the mountain", "Ramte bjerget"), T("The mountain gives no points.", "Bjerget giver ingen point.")),
+            Outcome.Lost => ("🤕", T("Blown away", "Blæst væk"), T("The wind took you out of sight.", "Vinden tog dig ud af syne.")),
+            _ => ("😴", T("Too late", "For sent"), T("The time to jump ran out.", "Tiden til at springe løb ud.")),
         };
     }
 
